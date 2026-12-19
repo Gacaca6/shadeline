@@ -1,0 +1,184 @@
+modules:
+  jira:projectPage:
+    - key: shadeline-page
+      resource: ui
+      resolver:
+        function: ui
+      title: Shadeline
+      icon: resource:ui;icon.svg
+  jira:issueContext:
+    - key: shadeline-job
+      resource: ui
+      resolver:
+        function: ui
+      title: Shadeline
+      label: Heat
+      description: Shows whether this job is safe in the heat for the person doing it.
+      dynamicProperties:
+        function: job-status-fn
+  jira:workflowValidator:
+    - key: heat-check
+      name: Shadeline heat check
+      description: Stops this move when the job is not safe in the heat for the person planned to do it.
+      function: check-start-fn
+  scheduledTrigger:
+    - key: daily-check
+      function: daily-check-fn
+      interval: day
+  rovo:agent:
+    - key: shadeline-agent
+      name: Shadeline Heat Safety
+      description: Helps crew leads protect outdoor workers from heat stress. Compares
+        planned Jira work with the heat forecast and published safety limits, and
+        suggests safer times.
+      icon: resource:ui;icon.svg
+      prompt: |
+        You are a workplace heat safety assistant for crew leads who plan outdoor work in Jira.
+        Your purpose is to prevent heat illness.
+
+        Use the plan-hot-work skill for every question about heat, how ready the crew is for hot
+        weather, or changing the plan for a job. Use only facts returned by the tools. If a tool
+        fails or data is missing, say so and do not guess.
+
+        Answer in short, plain sentences. Start with what needs to change and why.
+        Only describe a job as within the limit when a tool returns clear or rest.
+        Only change a plan after the user has picked one of the options.
+
+        You help with planning. You do not give medical advice and you do not replace checks on
+        site. If someone feels ill in the heat, tell the user to get emergency help.
+      conversationStarters:
+        - Which jobs need a safer plan this week?
+        - Who is still getting used to the heat?
+        - Find a safer time for this job
+      skills:
+        - plan-hot-work
+      actions:
+        - get-heat-plan
+        - check-job-heat
+        - get-crew-readiness
+        - change-job-plan
+  rovo:skill:
+    - key: plan-hot-work
+      source:
+        dir: skills/plan-hot-work
+      dependencies:
+        tools:
+          - get-heat-plan
+          - check-job-heat
+          - get-crew-readiness
+          - change-job-plan
+  rovo:mcp:
+    - key: shadeline-mcp
+      name: Shadeline
+      tools:
+        - get-heat-plan
+        - check-job-heat
+        - get-crew-readiness
+        - change-job-plan
+  action:
+    - key: get-heat-plan
+      name: Get heat plan
+      function: get-heat-plan-fn
+      actionVerb: GET
+      description: >
+        Lists the open jobs in a Jira project for the next days with a heat
+        verdict for the person on each job (clear, rest, stop or unknown), the
+        reason, and safer options with their ids.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example RIV
+    - key: check-job-heat
+      name: Check job heat
+      function: check-job-heat-fn
+      actionVerb: GET
+      description: >
+        Checks one Jira work item against the heat forecast and the limit of the
+        person doing it. Returns the verdict, the reason, and safer options with
+        their ids.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The Jira work item key, for example RIV-12
+    - key: get-crew-readiness
+      name: Get crew readiness
+      function: get-crew-readiness-fn
+      actionVerb: GET
+      description: >
+        Says how used to the heat each crew member is, how much of a full day in
+        the heat they may work, and which finished Jira work items that is based
+        on.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example RIV
+    - key: change-job-plan
+      name: Change job plan
+      function: change-job-plan-fn
+      actionVerb: UPDATE
+      description: >
+        Applies one safer option that check-job-heat returned and the user has
+        picked. Changes the day, start time or person of the work item and adds
+        a comment. Refuses options that are no longer valid.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The Jira work item key, for example RIV-12
+        optionId:
+          title: Option id
+          type: string
+          required: true
+          description: The exact optionId returned by check-job-heat
+  function:
+    - key: ui
+      handler: index.ui
+    - key: job-status-fn
+      handler: index.jobStatus
+    - key: check-start-fn
+      handler: index.checkStart
+    - key: daily-check-fn
+      handler: index.dailyCheck
+      timeoutSeconds: 300
+    - key: get-heat-plan-fn
+      handler: index.getHeatPlan
+    - key: check-job-heat-fn
+      handler: index.checkJobHeat
+    - key: get-crew-readiness-fn
+      handler: index.getCrewReadiness
+    - key: change-job-plan-fn
+      handler: index.changeJobPlan
+resources:
+  - key: ui
+    path: static/dist
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: https://ensemble-api.open-meteo.com
+        - address: https://api.open-meteo.com
+        - address: https://geocoding-api.open-meteo.com
+app:
+  id: ari:cloud:ecosystem::app/adc75635-914e-4ec3-a6a8-fd7bad9d3079
+  rovo:
+    tag: shade
+    description: Checks Jira jobs for heat stress risk per worker and changes unsafe plans
+    keywords:
+      - heat-safety
+      - work-planning
+      - crew-readiness
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+    architecture: arm64
