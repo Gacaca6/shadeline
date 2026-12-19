@@ -16,6 +16,8 @@ Shadeline runs on Atlassian Forge. It has no server or analytics of its own.
 
 **No link to Atlassian accounts:** crew members are names typed by an administrator. Shadeline does not store Atlassian account IDs.
 
+**Logs:** Shadeline writes error messages and counts to Atlassian's app logs, to help fix problems. It does not write crew names or job details on purpose. An administrator can turn off log sharing in Atlassian Administration.
+
 **Not health data:** readiness is worked out only from finished jobs, weather and the "has done this before" box. Do not enter medical details.
 
 **Remove it:** remove people with **Edit crew**. Comments stay in Jira until someone deletes them.
